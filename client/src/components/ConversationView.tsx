@@ -26,9 +26,10 @@ export const ConversationView = ({ chat }: { chat: ChatSummary }) => {
 	const navigate = useNavigate();
 	const { user } = useAuth();
 	const { onlineUsers } = useSocket();
-	const { messages, uploads, loading, error, partnerTyping, send, sendFiles, retry, notifyTyping } = useConversation(chat._id);
+	const { messages, uploads, loading, loadingOlder, hasMore, error, partnerTyping, send, sendFiles, retry, loadOlder, notifyTyping } = useConversation(chat._id);
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const stickToBottom = useRef(true);
+	const olderScrollPosition = useRef<{ height: number; top: number } | null>(null);
 	const messageInputRef = useRef<HTMLTextAreaElement>(null);
 	const imageRef = useRef<HTMLInputElement>(null);
 	const fileRef = useRef<HTMLInputElement>(null);
@@ -44,6 +45,14 @@ export const ConversationView = ({ chat }: { chat: ChatSummary }) => {
 		const last = messages[messages.length - 1];
 		if (stickToBottom.current || last?.sender === user?._id) el.scrollTop = el.scrollHeight;
 	}, [messages, uploads, partnerTyping, loading, user?._id]);
+
+	useLayoutEffect(() => {
+		const el = bottomRef.current;
+		const saved = olderScrollPosition.current;
+		if (!el || !saved || loadingOlder) return;
+		el.scrollTop = saved.top + (el.scrollHeight - saved.height);
+		olderScrollPosition.current = null;
+	}, [messages, loadingOlder]);
 
 	// ---- Voice notes ----
 	// Recorded in the browser's own format (WebM in Chrome, MP4 in Safari) and named so, so it plays everywhere.
@@ -246,6 +255,10 @@ export const ConversationView = ({ chat }: { chat: ChatSummary }) => {
 				onScroll={(e) => {
 					const el = e.currentTarget;
 					stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+					if (el.scrollTop < 80 && hasMore && !loadingOlder) {
+						olderScrollPosition.current = { height: el.scrollHeight, top: el.scrollTop };
+						void loadOlder();
+					}
 				}}
 				style={{ scrollbarWidth: 'thin', scrollbarColor: '#641368 #f3e8ff' }}
 			>
@@ -271,6 +284,11 @@ export const ConversationView = ({ chat }: { chat: ChatSummary }) => {
 				{!loading ? (
 					<>
 						{error && <p className='mx-auto w-fit rounded-lg bg-white px-4 py-2 text-sm text-red-600 shadow-sm'>{error}</p>}
+						{loadingOlder && (
+							<div className='flex justify-center py-1' role='status' aria-label='Loading older messages'>
+								<LoaderCircle className='h-5 w-5 animate-spin text-[#641368]' />
+							</div>
+						)}
 						{!error && messages.length === 0 && uploads.length === 0 && (
 							<div className='flex justify-center'>
 								<p className='rounded-lg bg-white px-4 py-2 text-sm text-gray-500 shadow-sm'>No messages yet. Say hello 👋</p>

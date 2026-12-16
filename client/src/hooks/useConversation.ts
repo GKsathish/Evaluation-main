@@ -22,11 +22,14 @@ export const useConversation = (chatId: string) => {
 	const { socket } = useSocket();
 	const [messages, setMessages] = useState<Message[]>([]);
 	const [loading, setLoading] = useState(true);
+	const [loadingOlder, setLoadingOlder] = useState(false);
+	const [hasMore, setHasMore] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [partnerTyping, setPartnerTyping] = useState(false);
 	const pending = useRef(new Map<string, Pending>());
 	const typingTimer = useRef<ReturnType<typeof setTimeout>>();
 	const messagesRef = useRef<Message[]>([]);
+	const loadingOlderRef = useRef(false);
 	messagesRef.current = messages;
 	const me = user?._id ?? '';
 
@@ -44,17 +47,43 @@ export const useConversation = (chatId: string) => {
 	);
 
 	// Loads the latest page. Messages still being sent stay in the list.
-	const load = useCallback(async () => {
+	const load = useCallback(async (preserveLoaded = false) => {
 		const { data } = await api.get(`/messages/${chatId}`);
-		setMessages((prev) => mergeMessages(data.messages as Message[], prev.filter((m) => m.status === 'sending' || m.status === 'failed')));
+		setMessages((prev) =>
+			preserveLoaded
+				? mergeMessages(prev, data.messages as Message[])
+				: mergeMessages(data.messages as Message[], prev.filter((m) => m.status === 'sending' || m.status === 'failed'))
+		);
+		if (!preserveLoaded) setHasMore(Boolean(data.hasMore));
 		reportRead(data.messages);
 	}, [chatId, reportRead]);
+
+	const loadOlder = useCallback(async () => {
+		if (loadingOlderRef.current || loadingOlder || !hasMore) return;
+		const oldest = messagesRef.current.find((m) => m.status !== 'sending' && m.status !== 'failed');
+		if (!oldest) return;
+
+		loadingOlderRef.current = true;
+		setLoadingOlder(true);
+		try {
+			const { data } = await api.get(`/messages/${chatId}?limit=50&before=${encodeURIComponent(oldest._id)}`);
+			setMessages((prev) => mergeMessages(prev, data.messages as Message[]));
+			setHasMore(Boolean(data.hasMore));
+			reportRead(data.messages);
+		} catch (err) {
+			setError(errorMessage(err, 'Could not load older messages'));
+		} finally {
+			loadingOlderRef.current = false;
+			setLoadingOlder(false);
+		}
+	}, [chatId, hasMore, loadingOlder, reportRead]);
 
 	useEffect(() => {
 		let cancelled = false;
 		setLoading(true);
 		setError(null);
 		setMessages([]);
+		setHasMore(false);
 		setPartnerTyping(false);
 		load()
 			.catch((err) => !cancelled && setError(errorMessage(err, 'Could not load messages')))
@@ -68,7 +97,7 @@ export const useConversation = (chatId: string) => {
 	// After a lost connection comes back, fetch what was missed meanwhile
 	useEffect(() => {
 		if (!socket) return;
-		const onReconnect = () => load().catch(() => {});
+		const onReconnect = () => load(true).catch(() => {});
 		socket.io.on('reconnect', onReconnect);
 		return () => {
 			socket.io.off('reconnect', onReconnect);
@@ -191,5 +220,5 @@ export const useConversation = (chatId: string) => {
 	}, [socket, chatId]);
 	useEffect(() => () => clearTimeout(stopTimer.current), [chatId]);
 
-	return { messages, uploads, loading, error, partnerTyping, send, sendFiles, retry, notifyTyping };
+	return { messages, uploads, loading, loadingOlder, hasMore, error, partnerTyping, send, sendFiles, retry, loadOlder, notifyTyping };
 };

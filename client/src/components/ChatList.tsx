@@ -92,7 +92,7 @@ const ChatList = ({ chats, loading, typing = {}, onNewChat }: ChatListProps) => 
 	];
 
 	return (
-		<aside className={`${chatId ? 'hidden md:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col border-r border-gray-200 bg-white md:w-[340px] lg:w-[380px]`}>
+		<aside className={`${chatId ? 'hidden md:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col border-r border-gray-200 bg-white md:w-[340px] lg:w-[420px]`}>
 			<div className='flex items-center gap-2 px-4 pb-2 pt-4'>
 				<h1 className='flex-1 text-[22px] font-bold text-[#641368]'>Chats</h1>
 				<button type='button' aria-label='New chat' title='New chat' onClick={onNewChat} className='rounded-full p-2 text-gray-600 hover:bg-gray-100'>

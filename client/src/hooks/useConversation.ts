@@ -84,6 +84,8 @@ export const useConversation = (chatId: string) => {
 		setError(null);
 		setMessages([]);
 		setHasMore(false);
+		loadingOlderRef.current = false;
+		setLoadingOlder(false);
 		setPartnerTyping(false);
 		load()
 			.catch((err) => !cancelled && setError(errorMessage(err, 'Could not load messages')))

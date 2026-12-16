@@ -45,6 +45,16 @@ npm run dev            # server on :5050, web app on :5173
 | `npm run typecheck` | TypeScript check of the web app |
 | `npm run build` | production build of the web app |
 
+## Deploy (Vercel + Render)
+
+The repository includes a Vercel configuration for the client and a Render Blueprint for the API.
+
+1. In Render, create a Blueprint from this repository and provide `MONGO_URI` (a MongoDB Atlas connection string) and `CLIENT_ORIGIN` (the deployed Vercel origin, without a trailing slash). Render generates `JWT_SECRET`.
+2. In Vercel, import the repository with the repository root as the project root. Set `VITE_API_URL` to the Render service origin, without a trailing slash, then deploy.
+3. Update Render's `CLIENT_ORIGIN` to the Vercel production origin and redeploy the API.
+
+The API stores uploads on local disk. Render's free service filesystem is ephemeral, so uploaded attachments are not durable across redeploys; use persistent/object storage before relying on production uploads.
+
 ## How it is organised
 
 ```
